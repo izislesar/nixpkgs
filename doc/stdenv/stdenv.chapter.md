@@ -603,7 +603,9 @@ While inside an interactive `nix-shell`, if you wanted to run all phases in the 
 
 ### Controlling phases {#ssec-controlling-phases}
 
-There are a number of variables that control what phases are executed and in what order:
+Use [`prePhases`](#var-stdenv-prePhases) and [`postPhases`](#var-stdenv-postPhases) to add phases before or after the default ones.
+Hooks such as [`prePatch`](#var-stdenv-prePatch) and [`postPatch`](#var-stdenv-postPatch) run inside a phase.
+For example, setting [`dontPatch`](#var-stdenv-dontPatch) to `true` skips both hooks.
 
 #### Variables affecting phase control {#variables-affecting-phase-control}
 
@@ -672,7 +674,8 @@ These should ideally actually be sources and licensed under a FLOSS license.  If
 
 ##### `sourceRoot` {#var-stdenv-sourceRoot}
 
-After unpacking all of `src` and `srcs`, if neither of `sourceRoot` and `setSourceRoot` are set, `unpackPhase` of the generic builder checks that the unpacking produced a single directory and moves the current working directory into it.
+If you set neither `sourceRoot` nor `setSourceRoot`, the default `unpackPhase` checks that unpacking produced a single directory and sets `sourceRoot` to its name.
+The generic builder changes to that directory after `unpackPhase` returns.
 
 If `unpackPhase` produces multiple source directories, you should set `sourceRoot` to the name of the intended directory.
 You can also set `sourceRoot = ".";` if you want to control it yourself in a later phase.
@@ -691,7 +694,9 @@ Hook executed at the start of the unpack phase.
 
 ##### `postUnpack` {#var-stdenv-postUnpack}
 
-Hook executed at the end of the unpack phase.
+The default `unpackPhase` runs this hook after determining [`sourceRoot`](#var-stdenv-sourceRoot), but before the generic builder changes to that directory.
+For example, suppose two archives unpack into `app` and `assets`, and you set `sourceRoot = "app";`.
+Run `mv assets "$sourceRoot/"` in `postUnpack` to move the assets into the source tree.
 
 ##### `dontUnpack` {#var-stdenv-dontUnpack}
 
@@ -725,11 +730,20 @@ Flags to be passed to `patch`. If not set, the argument `-p1` is used, which cau
 
 ##### `prePatch` {#var-stdenv-prePatch}
 
-Hook executed at the start of the patch phase.
+The default `patchPhase` runs this hook in the source directory before applying [`patches`](#var-stdenv-patches).
+For example, use it to rename a file if a patch expects a different name.
 
 ##### `postPatch` {#var-stdenv-postPatch}
 
-Hook executed at the end of the patch phase.
+The default `patchPhase` runs this hook after applying [`patches`](#var-stdenv-patches), even if the list is empty.
+Use `postPatch` for source edits that would otherwise change the context a patch expects.
+For example, to replace a hard-coded data directory in `main.c`, set:
+
+```nix
+postPatch = ''
+  substituteInPlace main.c --replace-fail /usr/share/myapp "$out/share/myapp"
+'';
+```
 
 ### The configure phase {#ssec-configure-phase}
 
